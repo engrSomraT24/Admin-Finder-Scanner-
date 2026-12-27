@@ -27,6 +27,12 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython==0.29.36
 
+      - name: Clean stale Buildozer cache
+        run: |
+          rm -rf "$HOME/.buildozer/android/platform/android-sdk"
+          rm -rf "$HOME/.buildozer/android/platform/android-ndk-r28c"
+          rm -rf "$HOME/.buildozer/android/platform/build-arm64-v8a"
+
       - name: Preinstall cmdline-tools into Buildozer SDK path
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
@@ -39,14 +45,24 @@ jobs:
           fi
           ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
           export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
-          yes | sdkmanager --sdk_root="$SDK_ROOT" "build-tools;35.0.0" "platform-tools" "platforms;android-33" || true
+          yes | sdkmanager --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;35.0.0" "platform-tools" || true
           yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses || true
 
       - name: Build debug APK
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer -v android debug 2>&1 | tee build.log
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: X2.0-HacKbar-Finder-APK
           path: bin/*.apk
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
