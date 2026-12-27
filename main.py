@@ -484,10 +484,7 @@ def run_kivy() -> int:
             progress_dir = os.path.expanduser("~/.hackbarfinder_progress")
             os.makedirs(progress_dir, exist_ok=True)
 
-            def on_result(r):
-                line = format_line(r.step
-
-                                               def on_result(r):
+                        def on_result(r):
                 line = format_line(r.step, r.url, r.status, r.has_number, self.filter)
                 if line:
                     self.log(line)
