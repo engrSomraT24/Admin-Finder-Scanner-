@@ -35,6 +35,15 @@ jobs:
 
       - name: Build debug APK
         run: |
+          # First run only downloads the SDK; it is expected to fail
+          buildozer android debug || true
+
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "platform-tools" "build-tools;36.0.0" "platforms;android-33"
+
+          # Stop Buildozer from fetching the preview version
+          sed -i '/^\[app\]/a android.skip_update = True' buildozer.spec
+
           set -o pipefail
           buildozer -v android debug 2>&1 | tee build.log
 
