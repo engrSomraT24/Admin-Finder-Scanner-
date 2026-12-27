@@ -12,6 +12,7 @@ icon.filename = %(source.dir)s/assets/icon.png
 presplash.filename = %(source.dir)s/assets/banner.png
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
 android.accept_sdk_license = True
+android.skip_update = True
 android.archs = arm64-v8a
 android.api = 33
 android.minapi = 24
