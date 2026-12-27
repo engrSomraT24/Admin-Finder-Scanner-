@@ -198,7 +198,6 @@ def run_kivy() -> int:
             self._union_popup = None
             self.active_tab = "log"
 
-            # Header
             header = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(8))
             icon_path = asset_path("icon.png")
             if os.path.exists(icon_path):
@@ -215,7 +214,6 @@ def run_kivy() -> int:
             header.add_widget(title_box)
             self.add_widget(header)
 
-            # Inputs
             self.url_input = TextInput(
                 hint_text="Base URL with {} for simple mode",
                 multiline=False, size_hint_y=None, height=dp(40))
@@ -230,7 +228,6 @@ def run_kivy() -> int:
             row2.add_widget(self.consent_input)
             self.add_widget(row2)
 
-            # Run / Stop
             btn_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
             self.run_btn = Button(text="Run Scan",
                                   background_color=(0.22, 0.83, 0.33, 1))
@@ -243,7 +240,6 @@ def run_kivy() -> int:
             btn_row.add_widget(self.stop_btn)
             self.add_widget(btn_row)
 
-            # Union / About / Filter
             action_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
             self.union_btn = Button(text="Union",
                                     background_color=(0.85, 0.45, 0.2, 1))
@@ -259,7 +255,6 @@ def run_kivy() -> int:
             action_row.add_widget(self.about_btn)
             self.add_widget(action_row)
 
-            # Progress + Summary
             self.progress = ProgressBar(max=100, value=0,
                                         size_hint_y=None, height=dp(14))
             self.add_widget(self.progress)
@@ -268,7 +263,6 @@ def run_kivy() -> int:
                                        size_hint_y=None, height=dp(20))
             self.add_widget(self.summary_label)
 
-            # Tabs
             tab_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(4))
             self.tab_log = Button(text="Live Log",
                                   background_color=(0.1, 0.3, 0.2, 1))
@@ -284,7 +278,6 @@ def run_kivy() -> int:
             tab_row.add_widget(self.tab_preview)
             self.add_widget(tab_row)
 
-            # Scrollable content
             self.scroll = ScrollView(size_hint=(1, 1))
             self.content = Label(text="", halign="left", valign="top",
                                  size_hint_y=None, color=(0.79, 0.82, 0.85, 1),
@@ -293,7 +286,6 @@ def run_kivy() -> int:
             self.scroll.add_widget(self.content)
             self.add_widget(self.scroll)
 
-            # Footer
             self.add_widget(Label(
                 text=f"Dev : {DEVELOPER}  ·  Sigma Team X2.0",
                 font_size=dp(10), color=(0.55, 0.58, 0.62, 1),
@@ -488,4 +480,9 @@ def run_kivy() -> int:
             self.store.stop_requested = True
             self.log("■ Stop requested...")
 
-        def _worker(self, mode: str, url: str)
+        def _worker(self, mode: str, url: str) -> None:
+            progress_dir = os.path.expanduser("~/.hackbarfinder_progress")
+            os.makedirs(progress_dir, exist_ok=True)
+
+            def on_result(r):
+                line = format_line(r.step
