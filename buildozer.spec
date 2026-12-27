@@ -5,7 +5,7 @@ package.domain = org.sigmateam
 source.dir = .
 source.include_exts = py,txt,png
 version = 1.0.0
-requirements = python3,kivy==2.3.0,requests,beautifulsoup4
+requirements = python3,kivy==2.2.1,requests,beautifulsoup4
 orientation = portrait
 fullscreen = 0
 icon.filename = %(source.dir)s/assets/icon.png
@@ -17,8 +17,7 @@ android.archs = arm64-v8a
 android.api = 33
 android.minapi = 24
 android.ndk = 25b
-p4a.branch = master
-p4a.python_version = 3.11
+p4a.branch = v2024.01.21
 
 [buildozer]
 log_level = 2
