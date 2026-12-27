@@ -68,3 +68,4 @@ def autobrowse_cumulative(prefix_url: str, pane: BrowserPane, progress_dir: str,
         save_progress(progress_dir, "cum_" + prefix_url, i)
         time.sleep(delay)
     return False
+
