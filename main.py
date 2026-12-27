@@ -201,8 +201,9 @@ def run_kivy() -> int:
             header = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(8))
             icon_path = asset_path("icon.png")
             if os.path.exists(icon_path):
-                header.add_widget(Image(source=icon_path,
-                                        size_hint=(None, 1), width=dp(56)))
+               header.add_widget(Image(source=icon_path,
+                            size_hint=(None, None),
+                            size=(dp(56), dp(56))))
             title_box = BoxLayout(orientation="vertical")
             title_box.add_widget(Label(
                 text="X2.0 HacKbar Finder", font_size=dp(15),
