@@ -3,13 +3,11 @@ title = X2.0 HacKbar Finder
 package.name = hackbarfinder
 package.domain = org.sigmateam
 source.dir = .
-source.include_exts = py,txt,png
+source.include_exts = py,txt
 version = 1.0.0
 requirements = python3,kivy==2.2.1,requests,beautifulsoup4
 orientation = portrait
 fullscreen = 0
-icon.filename = %(source.dir)s/assets/icon.png
-presplash.filename = %(source.dir)s/assets/banner.png
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
 android.accept_sdk_license = True
 android.skip_update = True
