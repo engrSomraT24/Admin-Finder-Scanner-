@@ -172,7 +172,6 @@ def run_kivy() -> int:
     from kivy.uix.progressbar import ProgressBar
     from kivy.uix.popup import Popup
     from kivy.uix.gridlayout import GridLayout
-    from kivy.uix.image import Image
     from kivy.core.window import Window
 
     from scanner.browser import BrowserPane
@@ -181,10 +180,6 @@ def run_kivy() -> int:
     from scanner.union_paths import UNION_METHODS, get_method, build_full_template
 
     Window.clearcolor = (0.04, 0.055, 0.08, 1)
-
-    def asset_path(name: str) -> str:
-        base = os.path.dirname(os.path.abspath(__file__))
-        return os.path.join(base, "assets", name)
 
     class Root(BoxLayout):
         def __init__(self, **kw):
@@ -198,20 +193,17 @@ def run_kivy() -> int:
             self._union_popup = None
             self.active_tab = "log"
 
-            header = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(8))
-            icon_path = asset_path("icon.png")
-            if os.path.exists(icon_path):
-               header.add_widget(Image(source=icon_path,
-                            size_hint=(None, None),
-                            size=(dp(56), dp(56))))
+            header = BoxLayout(size_hint_y=None, height=dp(56), spacing=dp(8))
             title_box = BoxLayout(orientation="vertical")
             title_box.add_widget(Label(
                 text="X2.0 HacKbar Finder", font_size=dp(15),
-                color=(0.22, 0.83, 0.33, 1), halign="left", valign="middle"))
+                color=(0.22, 0.83, 0.33, 1), halign="left", valign="middle",
+                size_hint_y=None, height=dp(28)))
             title_box.add_widget(Label(
                 text="SIGMA TEAM X2.0 · ★ Save Bangladesh ★",
                 font_size=dp(10), color=(0.55, 0.58, 0.62, 1),
-                halign="left", valign="middle"))
+                halign="left", valign="middle",
+                size_hint_y=None, height=dp(20)))
             header.add_widget(title_box)
             self.add_widget(header)
 
@@ -334,19 +326,20 @@ def run_kivy() -> int:
 
         def show_tab(self, which: str) -> None:
             self.active_tab = which
-            colors = {
-                "log": (0.1, 0.3, 0.2, 1),
-                "find": (0.15, 0.15, 0.18, 1),
-                "preview": (0.15, 0.15, 0.18, 1),
-            }
-            self.tab_log.background_color = colors["log"] if which == "log" else (0.15, 0.15, 0.18, 1)
-            self.tab_find.background_color = (0.1, 0.3, 0.2, 1) if which == "find" else (0.15, 0.15, 0.18, 1)
-            self.tab_preview.background_color = (0.1, 0.3, 0.2, 1) if which == "preview" else (0.15, 0.15, 0.18, 1)
             if which == "log":
+                self.tab_log.background_color = (0.1, 0.3, 0.2, 1)
+                self.tab_find.background_color = (0.15, 0.15, 0.18, 1)
+                self.tab_preview.background_color = (0.15, 0.15, 0.18, 1)
                 self._render_log()
             elif which == "find":
+                self.tab_log.background_color = (0.15, 0.15, 0.18, 1)
+                self.tab_find.background_color = (0.1, 0.3, 0.2, 1)
+                self.tab_preview.background_color = (0.15, 0.15, 0.18, 1)
                 self._render_findings()
             else:
+                self.tab_log.background_color = (0.15, 0.15, 0.18, 1)
+                self.tab_find.background_color = (0.15, 0.15, 0.18, 1)
+                self.tab_preview.background_color = (0.1, 0.3, 0.2, 1)
                 self._render_preview()
 
         def toggle_filter(self, *_):
@@ -381,12 +374,6 @@ def run_kivy() -> int:
         def open_about_popup(self, *_):
             layout = BoxLayout(orientation="vertical", padding=dp(10),
                                spacing=dp(8))
-
-            banner_path = asset_path("banner.png")
-            if os.path.exists(banner_path):
-                layout.add_widget(Image(source=banner_path, size_hint_y=0.4,
-                                        allow_stretch=True, keep_ratio=True))
-
             info = (
                 f"[b]X2.0 HacKbar Finder[/b]\n"
                 f"{TEAM_TAGLINE}\n\n"
