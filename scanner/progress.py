@@ -20,3 +20,4 @@ def save_progress(progress_dir: str, key: str, value: int) -> None:
     path = os.path.join(progress_dir, f"progress_{safe_name(key)}.txt")
     with open(path, "w") as f:
         f.write(str(value))
+
