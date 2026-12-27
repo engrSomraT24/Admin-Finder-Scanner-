@@ -1,0 +1,17 @@
+
+---
+
+## 📄 `assets/about.txt`
+
+```text
+SIGMA TEAM — X2.0 MISSION
+Cyber Security & Ethical Hacking Group
+★ Save Bangladesh ★
+
+Application: X2.0 HacKbar Finder
+Purpose: Consent-gated column-count and Union-statement scanner
+         for authorized SQL injection auditing.
+         Use only on systems you own or have written permission to test.
+
+Developer: Md Somrat Hossian
+Version: 1.0.0
