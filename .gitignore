@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+progress_*.txt
+bin/
+.buildozer/
+.kivy/
+*.apk
+*.aab
+.venv/
+venv/
