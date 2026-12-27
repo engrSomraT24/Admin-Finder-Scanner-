@@ -22,6 +22,19 @@ jobs:
             libssl-dev libjpeg-dev zlib1g-dev python3-dev \
             openjdk-17-jdk autoconf libtool pkg-config zip unzip
 
+      - name: Fix sdkmanager path for Buildozer
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "SDK_ROOT=$SDK_ROOT"
+          if [ -d "$SDK_ROOT/cmdline-tools/latest/bin" ]; then
+            echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          fi
+          if [ ! -x "$SDK_ROOT/tools/bin/sdkmanager" ] && [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            mkdir -p "$SDK_ROOT/tools/bin"
+            ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
+          fi
+          "$SDK_ROOT/tools/bin/sdkmanager" --version || true
+
       - name: Install buildozer
         run: |
           pip install --upgrade pip
