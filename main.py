@@ -486,3 +486,57 @@ def run_kivy() -> int:
 
             def on_result(r):
                 line = format_line(r.step
+
+                                               def on_result(r):
+                line = format_line(r.step, r.url, r.status, r.has_number, self.filter)
+                if line:
+                    self.log(line)
+                if r.has_number:
+                    self.store.add_hit(mode, r.step, r.url, r.status)
+                self.store.current_step = r.step
+                self.store.total_requests += 1
+                Clock.schedule_once(lambda dt: self._update_summary(), 0)
+
+            try:
+                if mode == "simple":
+                    autobrowse_simple(url, self.pane, progress_dir,
+                                      store=self.store, on_result=on_result,
+                                      logger=lambda m: None)
+                else:
+                    autobrowse_cumulative(url, self.pane, progress_dir,
+                                          store=self.store, on_result=on_result,
+                                          logger=lambda m: None)
+            except Exception as exc:
+                self.log(f"❌ Worker error: {exc}")
+            finally:
+                self.store.finished_at = time.monotonic()
+                Clock.schedule_once(self._finish, 0)
+
+        def _finish(self, dt=None) -> None:
+            self.run_btn.disabled = False
+            self.stop_btn.disabled = True
+            self.log("")
+            self.log(self.store.summary())
+            self._update_summary()
+            if self.store.hits:
+                self.show_tab("find")
+
+    class HackbarFinderApp(App):
+        def build(self):
+            self.title = APP_TITLE
+            return Root()
+
+    HackbarFinderApp().run()
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) > 1:
+        args = build_parser().parse_args()
+        logger = setup_logging(args.verbose)
+        return run_cli(args, logger)
+    return run_kivy()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
