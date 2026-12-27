@@ -24,14 +24,19 @@ jobs:
 
       - name: Preinstall stable Android build-tools
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "SDK_ROOT=$SDK_ROOT"
-          if [ -d "$SDK_ROOT/cmdline-tools/latest/bin" ]; then
-            export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
-            echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT"
+          if [ ! -d "$SDK_ROOT/cmdline-tools/latest/bin" ]; then
+            cd /tmp
+            curl -sSLo cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            unzip -q cmdline-tools.zip -d "$SDK_ROOT"
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            mv "$SDK_ROOT/cmdline-tools"/* "$SDK_ROOT/cmdline-tools/latest/" 2>/dev/null || true
           fi
-          yes | sdkmanager --sdk_root="$SDK_ROOT" "build-tools;35.0.0" "platform-tools" "platforms;android-33" || true
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --sdk_root="$SDK_ROOT" "build-tools;37.0.0" "platform-tools" "platforms;android-33" || true
           yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses || true
+          ls -la "$SDK_ROOT/build-tools/37.0.0/aidl"
 
       - name: Install buildozer
         run: |
