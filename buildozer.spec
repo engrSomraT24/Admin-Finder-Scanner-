@@ -13,7 +13,7 @@ presplash.filename = %(source.dir)s/assets/banner.png
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
 android.accept_sdk_license = True
 android.archs = arm64-v8a
-android.ndk = 28c
+android.ndk = 29
 p4a.branch = develop
 
 [buildozer]
