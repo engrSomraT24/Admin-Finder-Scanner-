@@ -11,10 +11,8 @@ fullscreen = 0
 icon.filename = %(source.dir)s/assets/icon.png
 presplash.filename = %(source.dir)s/assets/banner.png
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
-android.skip_update = True
 android.accept_sdk_license = True
 android.archs = arm64-v8a, armeabi-v7a
-p4a.branch = master
 
 [buildozer]
 log_level = 2
