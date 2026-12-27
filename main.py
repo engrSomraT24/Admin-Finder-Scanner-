@@ -480,7 +480,7 @@ def run_kivy() -> int:
             self.store.stop_requested = True
             self.log("■ Stop requested...")
 
-                def _worker(self, mode: str, url: str) -> None:
+        def _worker(self, mode: str, url: str) -> None:
             progress_dir = os.path.expanduser("~/.hackbarfinder_progress")
             os.makedirs(progress_dir, exist_ok=True)
 
