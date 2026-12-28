@@ -3,11 +3,11 @@
 X2.0 / SG HacKbar Finder — Sigma Team X2.0
 Dev: Md Somrat Hossian
 Final Master Build:
-- Top 5 Glowing Icons (Undo, Redo, Edit, Eye, More)
-- 4-Row Button Layout (<, >, Clear, Reload, Execute | Paste, Copy, Share, Custom Query |
-  DNS Check, Vpn/proxy, Search Engine, Piske Pe | RUN 1..150, STOP)
+- Top 5 Glowing Icons (Undo, Redo, Edit, Eye, More) — custom font fix
+- 4-Row Button Layout
 - Sigma Browser + Auto Inurl Loop + 7-Item Link Options + Clean URL Copy
 - Real DNS Check, VPN/Proxy Router, 1..150 Auto Paths, 10s Bottom WebView Sync
+- Fixed Bottom WebView: visible, on-top, live sync per path
 """
 
 import json
@@ -23,7 +23,9 @@ import urllib.request
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.clipboard import Clipboard
+from kivy.core.text import LabelBase
 from kivy.metrics import dp
+from kivy.resources import resource_find
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.checkbox import CheckBox
@@ -57,6 +59,40 @@ BROWSE_DWELL = 10.0
 
 _PROXY_URL = ""
 _VPN_ACTIVE = False
+
+
+def _register_icon_font():
+    bundled = [
+        "fonts/DejaVuSans.ttf",
+        "fonts/NotoSansSymbols-Regular.ttf",
+        "DejaVuSans.ttf",
+        "NotoSansSymbols-Regular.ttf",
+    ]
+    for rel in bundled:
+        p = resource_find(rel)
+        if p and os.path.isfile(p):
+            try:
+                LabelBase.register(name="IconFont", fn_regular=p)
+                return "IconFont"
+            except Exception:
+                continue
+    system = [
+        "/system/fonts/NotoSansSymbols-Regular.ttf",
+        "/system/fonts/NotoSansSymbols2-Regular.ttf",
+        "/system/fonts/DroidSansFallback.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    for p in system:
+        if p and os.path.isfile(p):
+            try:
+                LabelBase.register(name="IconFont", fn_regular=p)
+                return "IconFont"
+            except Exception:
+                continue
+    return "Roboto"
+
+
+ICON_FONT = _register_icon_font()
 
 _BASE_ADMIN = [
     "admin", "admin/", "administrator", "admin/login", "admin/login.php",
@@ -221,6 +257,7 @@ class Root(BoxLayout):
         self.scan_token = 0
         self.dwell = BROWSE_DWELL
         self.webview = None
+        self.webview_layout = None
         self.status_text = f"Ready | 1..{MAX_PATHS} paths @ 10s browse"
         self.status_color = MUTED
         self.progress_val = 0
@@ -255,7 +292,6 @@ class Root(BoxLayout):
         self._build_ui()
         Clock.schedule_interval(self._flush_ui, 0.2)
 
-    # ---------- Custom Queries Storage ----------
     def _custom_file_path(self) -> str:
         return os.path.join(os.path.dirname(os.path.abspath(__file__)), CUSTOM_FILE)
 
@@ -280,7 +316,6 @@ class Root(BoxLayout):
         except Exception as exc:
             self.log(f"[CUSTOM SAVE ERR] {exc}")
 
-    # ---------- Bottom Live WebView ----------
     def _init_webview(self):
         try:
             from jnius import autoclass
@@ -292,28 +327,36 @@ class Root(BoxLayout):
             LinearLayout = autoclass("android.widget.LinearLayout")
             ViewGroup = autoclass("android.view.ViewGroup")
             Gravity = autoclass("android.view.Gravity")
+            FrameLayout = autoclass("android.widget.FrameLayout")
 
             activity = PythonActivity.mActivity
 
             @run_on_ui_thread
             def create_wv():
+                # Use a container to control position reliably on top of Kivy
+                container = FrameLayout(activity)
                 wv = WebView(activity)
                 st = wv.getSettings()
                 st.setJavaScriptEnabled(True)
                 st.setDomStorageEnabled(True)
                 st.setBuiltInZoomControls(True)
                 st.setDisplayZoomControls(False)
+                st.setLoadWithOverviewMode(True)
+                st.setUseWideViewPort(True)
                 wv.setWebViewClient(WebViewClient())
 
+                container.addView(wv)
+
                 metrics = activity.getResources().getDisplayMetrics()
-                h = int(metrics.heightPixels * 0.29)
-                lp = LinearLayout.LayoutParams(
+                h = int(metrics.heightPixels * 0.34)
+                lp = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, h
                 )
                 lp.gravity = Gravity.BOTTOM
-                wv.setLayoutParams(lp)
-                activity.addContentView(wv, lp)
+
+                activity.addContentView(container, lp)
                 self.webview = wv
+                self.webview_layout = container
                 try:
                     wv.loadUrl(HIDDEN_TARGET)
                 except Exception:
@@ -322,43 +365,53 @@ class Root(BoxLayout):
             Clock.schedule_once(lambda dt: create_wv(), 0.25)
         except Exception:
             self.webview = None
+            self.webview_layout = None
 
     def _browse(self, url: str):
         if self.webview is not None:
             def _do(dt):
                 try:
+                    self.webview.stopLoading()
                     self.webview.loadUrl(url)
                 except Exception:
                     pass
             Clock.schedule_once(_do, 0)
 
-    # ---------- UI Builder ----------
     def _row(self, h):
         return BoxLayout(size_hint_y=None, height=dp(h), spacing=dp(3))
 
     def _build_ui(self):
-        # Top Bar with 5 glowing green icons
         hdr = BoxLayout(size_hint_y=None, height=dp(30), spacing=dp(4), padding=(dp(4), 0))
         hdr.add_widget(Label(
             text="[ SG HACKBAR / X2.0 ]", color=GREEN, bold=True,
             font_size=dp(10.5), halign="left", valign="middle"))
 
-        def icon_btn(symbol, fn):
+        ICON_MAP = {
+            "undo": ("↶", "U"),
+            "redo": ("↷", "R"),
+            "edit": ("✏", "E"),
+            "eye":  ("👁", "V"),
+            "more": ("⋮", "..."),
+        }
+
+        def icon_btn(key, fn):
+            sym, fallback = ICON_MAP[key]
+            chosen = sym if ICON_FONT != "Roboto" else fallback
             b = Button(
-                text=symbol, size_hint=(None, 1), width=dp(34),
-                background_normal="", background_color=(0.04, 0.09, 0.07, 1),
-                color=GLOW_GREEN, bold=True, font_size=dp(15))
+                text=chosen, size_hint=(None, 1), width=dp(34),
+                background_normal="", background_color=(0.02, 0.05, 0.04, 1),
+                color=GLOW_GREEN, bold=True, font_size=dp(16),
+                font_name=ICON_FONT if ICON_FONT != "Roboto" else "Roboto")
             b.bind(on_press=lambda _b: fn())
             return b
 
-        hdr.add_widget(icon_btn("↶", self.on_undo))
-        hdr.add_widget(icon_btn("↷", self.on_redo))
-        hdr.add_widget(icon_btn("✏", self.on_edit_url))
-        hdr.add_widget(icon_btn("👁", self.on_preview_eye))
-        hdr.add_widget(icon_btn("⋮", self.on_more_menu))
+        hdr.add_widget(icon_btn("undo", self.on_undo))
+        hdr.add_widget(icon_btn("redo", self.on_redo))
+        hdr.add_widget(icon_btn("edit", self.on_edit_url))
+        hdr.add_widget(icon_btn("eye", self.on_preview_eye))
+        hdr.add_widget(icon_btn("more", self.on_more_menu))
         self.add_widget(hdr)
 
-        # URL Box
         self.url_input = TextInput(
             text=HIDDEN_TARGET, multiline=False,
             size_hint_y=None, height=dp(34),
@@ -367,7 +420,6 @@ class Root(BoxLayout):
         self.add_widget(self.url_input)
         self._push_url_history(HIDDEN_TARGET)
 
-        # Config strip
         cfg = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(4))
         self.mode = Spinner(
             text="auto",
@@ -389,7 +441,6 @@ class Root(BoxLayout):
             size_hint_x=0.14))
         self.add_widget(cfg)
 
-        # ROW 1
         r1 = self._row(27)
         b_back = style_btn(Button(text="<"), color=PANEL_LIGHT, fg=TEXT, fs=dp(10), h=dp(27))
         b_back.size_hint_x = None
@@ -414,7 +465,6 @@ class Root(BoxLayout):
             r1.add_widget(b)
         self.add_widget(r1)
 
-        # ROW 2
         r2 = self._row(28)
         for label, col, fg, fn in [
             ("Paste", PANEL_LIGHT, TEXT, self.on_paste),
@@ -427,7 +477,6 @@ class Root(BoxLayout):
             r2.add_widget(b)
         self.add_widget(r2)
 
-        # ROW 3
         r3 = self._row(28)
         b_dns = style_btn(Button(text="DNS Check"), color=(0.06, 0.26, 0.34, 1),
                           fg=CYAN, fs=dp(8.2), h=dp(28))
@@ -449,7 +498,6 @@ class Root(BoxLayout):
             r3.add_widget(b)
         self.add_widget(r3)
 
-        # ROW 4
         r4 = self._row(30)
         self.run_btn = Button(
             text=f"RUN 1..{MAX_PATHS} AUTO SCAN (10s each)",
@@ -465,7 +513,6 @@ class Root(BoxLayout):
         r4.add_widget(self.stop_btn)
         self.add_widget(r4)
 
-        # Progress + Status
         self.progress = ProgressBar(max=100, value=0, size_hint_y=None, height=dp(5))
         self.add_widget(self.progress)
         self.status = Label(
@@ -473,7 +520,6 @@ class Root(BoxLayout):
             size_hint_y=None, height=dp(13))
         self.add_widget(self.status)
 
-        # SPLIT PANEL
         split = BoxLayout(orientation="horizontal", size_hint_y=1, spacing=dp(3))
         left = BoxLayout(orientation="vertical", size_hint_x=0.56, spacing=dp(1))
         left.add_widget(Label(
@@ -502,14 +548,13 @@ class Root(BoxLayout):
         split.add_widget(right)
         self.add_widget(split)
 
-        self.bottom_spacer = BoxLayout(size_hint_y=None, height=dp(198))
+        self.bottom_spacer = BoxLayout(size_hint_y=None, height=dp(225))
         self.add_widget(self.bottom_spacer)
 
         self.add_widget(Label(
             text=f"Dev : {DEV}  |  Undo · Redo · Edit · Eye · More",
             font_size=dp(7.5), color=MUTED, size_hint_y=None, height=dp(12)))
 
-    # ---------- Top 5 Icons ----------
     def _push_url_history(self, value):
         txt = (value or "").strip()
         if not txt:
@@ -627,7 +672,6 @@ class Root(BoxLayout):
         self.log("SIGMA TEAM — X2.0 MISSION | Dev: Md Somrat Hossian")
         self.set_status("Sigma Team X2.0 · Save Bangladesh", GREEN)
 
-    # ---------- Sigma Browser / Search Engine ----------
     def open_search_engine_ui(self, *_):
         layout = BoxLayout(orientation="vertical", padding=dp(6), spacing=dp(5))
         top = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
@@ -814,7 +858,6 @@ class Root(BoxLayout):
         if self._link_popup:
             self._link_popup.dismiss()
 
-    # ---------- VPN / DNS / Custom Query ----------
     def open_vpn_proxy_popup(self, *_):
         layout = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
         layout.add_widget(Label(text="Vpn / Proxy Control", color=(0.85, 0.65, 1, 1),
@@ -924,7 +967,6 @@ class Root(BoxLayout):
         if self._custom_text_input:
             self._custom_text_input.text = ""
 
-    # ---------- Helpers / Main Scan ----------
     def _resize_paths(self, *_):
         self.paths_label.height = max(self.paths_label.texture_size[1], dp(80))
         self.paths_label.width = max(self.paths_scroll.width - dp(6), dp(80))
