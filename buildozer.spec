@@ -1,23 +1,22 @@
 [app]
-title = X2.0 HacKbar Finder
-package.name = hackbarfinder
+title = X2.0 SG HacKbar
+package.name = sgx2hackbar
 package.domain = org.sigmateam
 source.dir = .
-source.include_exts = py,txt,png
-version = 1.0.0
-requirements = python3,kivy==2.2.1
+source.include_exts = py,ttf,json,png,jpg
+version = 2.0
+requirements = python3,kivy,pyjnius,android
 orientation = portrait
 fullscreen = 0
-icon.filename = %(source.dir)s/assets/icon.png
-android.permissions = INTERNET,ACCESS_NETWORK_STATE
-android.accept_sdk_license = True
-android.skip_update = True
-android.archs = arm64-v8a
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE
 android.api = 33
 android.minapi = 24
 android.ndk = 25b
-p4a.branch = v2024.01.21
+android.archs = arm64-v8a, armeabi-v7a
+android.allow_backup = False
+android.copy_libs = 1
+android.accept_sdk_license = True
 
 [buildozer]
 log_level = 2
-warn_on_root = 0
+warn_on_root = 1
