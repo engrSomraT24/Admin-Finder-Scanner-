@@ -7,7 +7,7 @@ Final Master Build:
 - 4-Row Button Layout
 - Sigma Browser + Auto Inurl Loop + 7-Item Link Options + Clean URL Copy
 - Real DNS Check, VPN/Proxy Router, 1..150 Auto Paths, 10s Bottom WebView Sync
-- Fixed Bottom WebView: visible, on-top, live sync per path
+- Fixed Bottom WebView: visible, on-top, live sync per path (42% height)
 """
 
 import json
@@ -324,31 +324,35 @@ class Root(BoxLayout):
             WebView = autoclass("android.webkit.WebView")
             WebViewClient = autoclass("android.webkit.WebViewClient")
             PythonActivity = autoclass("org.kivy.android.PythonActivity")
-            LinearLayout = autoclass("android.widget.LinearLayout")
+            FrameLayout = autoclass("android.widget.FrameLayout")
             ViewGroup = autoclass("android.view.ViewGroup")
             Gravity = autoclass("android.view.Gravity")
-            FrameLayout = autoclass("android.widget.FrameLayout")
+            Color = autoclass("android.graphics.Color")
 
             activity = PythonActivity.mActivity
 
             @run_on_ui_thread
             def create_wv():
-                # Use a container to control position reliably on top of Kivy
                 container = FrameLayout(activity)
+                container.setBackgroundColor(Color.parseColor("#0A0F14"))
+
                 wv = WebView(activity)
                 st = wv.getSettings()
                 st.setJavaScriptEnabled(True)
                 st.setDomStorageEnabled(True)
+                st.setDatabaseEnabled(True)
                 st.setBuiltInZoomControls(True)
                 st.setDisplayZoomControls(False)
                 st.setLoadWithOverviewMode(True)
                 st.setUseWideViewPort(True)
+                st.setSupportZoom(True)
                 wv.setWebViewClient(WebViewClient())
+                wv.setBackgroundColor(Color.parseColor("#FFF8EE"))
 
                 container.addView(wv)
 
                 metrics = activity.getResources().getDisplayMetrics()
-                h = int(metrics.heightPixels * 0.34)
+                h = int(metrics.heightPixels * 0.42)
                 lp = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, h
                 )
@@ -368,14 +372,19 @@ class Root(BoxLayout):
             self.webview_layout = None
 
     def _browse(self, url: str):
-        if self.webview is not None:
-            def _do(dt):
-                try:
-                    self.webview.stopLoading()
-                    self.webview.loadUrl(url)
-                except Exception:
-                    pass
-            Clock.schedule_once(_do, 0)
+        if self.webview is None or not url:
+            return
+
+        def _do(dt):
+            try:
+                self.webview.stopLoading()
+                self.webview.clearHistory()
+                self.webview.loadUrl(url)
+                self.webview.requestFocus()
+            except Exception:
+                pass
+
+        Clock.schedule_once(_do, 0)
 
     def _row(self, h):
         return BoxLayout(size_hint_y=None, height=dp(h), spacing=dp(3))
@@ -548,7 +557,7 @@ class Root(BoxLayout):
         split.add_widget(right)
         self.add_widget(split)
 
-        self.bottom_spacer = BoxLayout(size_hint_y=None, height=dp(225))
+        self.bottom_spacer = BoxLayout(size_hint_y=None, height=dp(265))
         self.add_widget(self.bottom_spacer)
 
         self.add_widget(Label(
@@ -1220,6 +1229,7 @@ class Root(BoxLayout):
                     path_idx += 1
                     self.set_url_box(u)
                     self._browse(u)
+                    time.sleep(0.15)
 
                     start_t = time.monotonic()
                     while (
