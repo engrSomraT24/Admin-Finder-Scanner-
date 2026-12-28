@@ -2,17 +2,18 @@
 """
 X2.0 / SG HacKbar Finder — Sigma Team X2.0
 Dev: Md Somrat Hossian
-Final Master Build:
-- Top 5 Glowing Icons (Undo, Redo, Edit, Eye, More) — custom font fix
-- 4-Row Button Layout
-- Sigma Browser + Auto Inurl Loop + 7-Item Link Options + Clean URL Copy
-- Real DNS Check, VPN/Proxy Router, 1..150 Auto Paths, 10s Bottom WebView Sync
-- Fixed Bottom WebView: visible, on-top, live sync per path (42% height)
+Full Android Production Build:
+- Top 5 Glowing Icons (Undo, Redo, Edit, Eye, More) with bundled/system icon font
+- 4-Row Real Button Layout
+- Live Bottom WebView (42%) synced per path
+- Real DNS Check, VPN/Proxy Router, Search Engine, Custom Queries
+- 1..150 Auto Paths, Thread-safe scan engine, Consent gate
 """
 
 import json
 import os
 import re
+import socket
 import ssl
 import threading
 import time
@@ -24,6 +25,7 @@ from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.clipboard import Clipboard
 from kivy.core.text import LabelBase
+from kivy.core.window import Window
 from kivy.metrics import dp
 from kivy.resources import resource_find
 from kivy.uix.boxlayout import BoxLayout
@@ -35,7 +37,6 @@ from kivy.uix.progressbar import ProgressBar
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
-from kivy.core.window import Window
 
 BG = (0.02, 0.03, 0.05, 1)
 PANEL = (0.05, 0.09, 0.14, 1)
@@ -56,6 +57,7 @@ HIDDEN_TARGET = "https://www.tagoreweb.in/index.php?id=1"
 MAX_PATHS = 150
 CUSTOM_FILE = "custom_queries.json"
 BROWSE_DWELL = 10.0
+WEBVIEW_HEIGHT_RATIO = 0.42
 
 _PROXY_URL = ""
 _VPN_ACTIVE = False
@@ -63,10 +65,11 @@ _VPN_ACTIVE = False
 
 def _register_icon_font():
     bundled = [
+        "assets/fonts/DejaVuSans.ttf",
         "fonts/DejaVuSans.ttf",
+        "assets/fonts/NotoSansSymbols-Regular.ttf",
         "fonts/NotoSansSymbols-Regular.ttf",
         "DejaVuSans.ttf",
-        "NotoSansSymbols-Regular.ttf",
     ]
     for rel in bundled:
         p = resource_find(rel)
@@ -75,11 +78,12 @@ def _register_icon_font():
                 LabelBase.register(name="IconFont", fn_regular=p)
                 return "IconFont"
             except Exception:
-                continue
+                pass
     system = [
         "/system/fonts/NotoSansSymbols-Regular.ttf",
         "/system/fonts/NotoSansSymbols2-Regular.ttf",
         "/system/fonts/DroidSansFallback.ttf",
+        "/system/fonts/NotoSansBengali-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ]
     for p in system:
@@ -88,7 +92,7 @@ def _register_icon_font():
                 LabelBase.register(name="IconFont", fn_regular=p)
                 return "IconFont"
             except Exception:
-                continue
+                pass
     return "Roboto"
 
 
@@ -164,6 +168,24 @@ AUTO_INURL_LIST = [
     'inurl:"download.php?file="',
     'inurl:"search.php?q="',
 ]
+
+
+def _android_toast(msg: str):
+    try:
+        from jnius import autoclass, cast
+        PythonActivity = autoclass("org.kivy.android.PythonActivity")
+        Toast = autoclass("android.widget.Toast")
+        String = autoclass("java.lang.String")
+        activity = PythonActivity.mActivity
+
+        def _run(dt):
+            try:
+                Toast.makeText(activity, cast("java.lang.CharSequence", String(msg)), Toast.LENGTH_SHORT).show()
+            except Exception:
+                pass
+        Clock.schedule_once(_run, 0)
+    except Exception:
+        pass
 
 
 def _build_opener():
@@ -323,6 +345,7 @@ class Root(BoxLayout):
 
             WebView = autoclass("android.webkit.WebView")
             WebViewClient = autoclass("android.webkit.WebViewClient")
+            WebSettings = autoclass("android.webkit.WebSettings")
             PythonActivity = autoclass("org.kivy.android.PythonActivity")
             FrameLayout = autoclass("android.widget.FrameLayout")
             ViewGroup = autoclass("android.view.ViewGroup")
@@ -341,6 +364,10 @@ class Root(BoxLayout):
                 st.setJavaScriptEnabled(True)
                 st.setDomStorageEnabled(True)
                 st.setDatabaseEnabled(True)
+                try:
+                    st.setMixedContentMode(0)
+                except Exception:
+                    pass
                 st.setBuiltInZoomControls(True)
                 st.setDisplayZoomControls(False)
                 st.setLoadWithOverviewMode(True)
@@ -352,7 +379,7 @@ class Root(BoxLayout):
                 container.addView(wv)
 
                 metrics = activity.getResources().getDisplayMetrics()
-                h = int(metrics.heightPixels * 0.42)
+                h = int(metrics.heightPixels * WEBVIEW_HEIGHT_RATIO)
                 lp = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, h
                 )
@@ -588,6 +615,7 @@ class Root(BoxLayout):
             self.set_status("Undo URL", CYAN)
         else:
             self.log("[UNDO] No earlier URL")
+            _android_toast("No earlier URL")
 
     def on_redo(self):
         if self.url_hist_idx + 1 < len(self.url_history):
@@ -595,6 +623,7 @@ class Root(BoxLayout):
             self.set_status("Redo URL", CYAN)
         else:
             self.log("[REDO] At latest URL")
+            _android_toast("At latest URL")
 
     def on_edit_url(self):
         self._push_url_history(self.url_input.text)
@@ -628,11 +657,11 @@ class Root(BoxLayout):
             text="More Actions", color=GREEN, bold=True, font_size=dp(11),
             size_hint_y=None, height=dp(22)))
         for label, fn in [
-            ("👁 View Source", self._more_view_source),
-            ("🧹 Clear URL History", self._more_clear_history),
-            ("🛡 Show WAF / Server Info", self.on_preview_eye),
-            ("📋 Show Full Console Log", self._more_show_log),
-            ("ℹ About Sigma Team X2.0", self._more_about),
+            ("View Source", self._more_view_source),
+            ("Clear URL History", self._more_clear_history),
+            ("Show WAF / Server Info", self.on_preview_eye),
+            ("Show Full Console Log", self._more_show_log),
+            ("About Sigma Team X2.0", self._more_about),
         ]:
             b = Button(
                 text=label, size_hint_y=None, height=dp(36),
@@ -750,7 +779,7 @@ class Root(BoxLayout):
         layout.add_widget(result_scroll)
 
         btn_row = BoxLayout(size_hint_y=None, height=dp(30), spacing=dp(4))
-        b_opts = style_btn(Button(text="⋮ Link Options"), color=PANEL_LIGHT,
+        b_opts = style_btn(Button(text="Link Options"), color=PANEL_LIGHT,
                            fg=CYAN, fs=dp(9), h=dp(30))
         b_opts.bind(on_press=lambda *_: self.show_link_menu(self._current_result_url))
         b_clean = style_btn(Button(text="Copy Clean Link"), color=(0.08, 0.24, 0.34, 1),
@@ -797,7 +826,7 @@ class Root(BoxLayout):
 
     def _search_fetch_worker(self, url: str):
         code, body, _ = fetch(url, timeout=8.0)
-        raw_links = re.findall(r'href="(https?://[^"<>]+)"', body)
+        raw_links = re.findall(r'href=["\'](https?://[^"\'<>]+)["\']', body)
         cleaned = []
         for rl in raw_links:
             cu = clean_result_url(rl)
@@ -825,6 +854,7 @@ class Root(BoxLayout):
         Clipboard.copy(target)
         self.log(f"[COPY LINK] {target}")
         self.set_status(f"Copied: {target}", GREEN)
+        _android_toast("Link copied")
 
     def show_link_menu(self, url: str = ""):
         target = clean_result_url(url or self._current_result_url or self.current_url() or HIDDEN_TARGET)
@@ -908,6 +938,8 @@ class Root(BoxLayout):
         _PROXY_URL = raw
         _VPN_ACTIVE = True
         self.log(f"[VPN] Proxy connected: {_PROXY_URL}")
+        self.set_status(f"Proxy active: {_PROXY_URL}", GREEN)
+        _android_toast("Proxy connected")
         if self._vpn_status_label:
             self._vpn_status_label.text = f"Status: CONNECTED via {_PROXY_URL}"
             self._vpn_status_label.color = GREEN
@@ -916,6 +948,9 @@ class Root(BoxLayout):
         global _PROXY_URL, _VPN_ACTIVE
         _PROXY_URL = ""
         _VPN_ACTIVE = False
+        self.log("[VPN] Proxy disconnected")
+        self.set_status("Proxy disconnected", MUTED)
+        _android_toast("Proxy disconnected")
         if self._vpn_status_label:
             self._vpn_status_label.text = "Status: DISCONNECTED"
             self._vpn_status_label.color = MUTED
@@ -925,16 +960,18 @@ class Root(BoxLayout):
         if not raw:
             return
         host = urllib.parse.urlparse(raw).hostname or raw.split("/")[0]
+        self.set_status(f"DNS check: {host}", CYAN)
         threading.Thread(target=self._dns_worker, args=(host,), daemon=True).start()
 
     def _dns_worker(self, host: str):
-        import socket
         try:
             infos = socket.getaddrinfo(host, None)
             ips = sorted({i[4][0] for i in infos})
             self.log(f"[DNS LOCAL] {host} -> {', '.join(ips)}")
+            self.set_status(f"DNS OK: {host} -> {ips[0] if ips else 'N/A'}", GREEN)
         except Exception as exc:
-            self.log(f"[DNS LOCAL] {exc}")
+            self.log(f"[DNS LOCAL] {host} FAILED: {exc}")
+            self.set_status(f"DNS FAILED: {host}", RED)
 
     def open_custom_query_popup(self, *_):
         layout = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
@@ -1038,28 +1075,33 @@ class Root(BoxLayout):
         if url:
             Clipboard.copy(url)
             self.log(f"[COPY] {url}")
+            _android_toast("URL copied")
 
     def on_share_app(self, *_):
         share_text = f"{TITLE} by {DEV}\nTarget: {clean_result_url(self.current_url())}"
         try:
-            from jnius import autoclass
+            from jnius import autoclass, cast
             PythonActivity = autoclass("org.kivy.android.PythonActivity")
             Intent = autoclass("android.content.Intent")
             String = autoclass("java.lang.String")
             activity = PythonActivity.mActivity
             intent = Intent(Intent.ACTION_SEND)
             intent.setType("text/plain")
-            intent.putExtra(Intent.EXTRA_SUBJECT, String(f"{TITLE} - {DEV}"))
-            intent.putExtra(Intent.EXTRA_TEXT, String(share_text))
-            activity.startActivity(Intent.createChooser(intent, String("Share X2.0")))
+            intent.putExtra(Intent.EXTRA_SUBJECT, cast("java.lang.CharSequence", String(f"{TITLE} - {DEV}")))
+            intent.putExtra(Intent.EXTRA_TEXT, cast("java.lang.CharSequence", String(share_text)))
+            activity.startActivity(Intent.createChooser(intent, cast("java.lang.CharSequence", String("Share X2.0"))))
         except Exception:
             Clipboard.copy(share_text)
+            _android_toast("Copied share text")
 
     def on_piske_pe(self, *_):
         if not self.consent_cb.active:
+            _android_toast("Please tick consent checkbox first")
+            self.set_status("Consent required", RED)
             return
         self.set_url_box(HIDDEN_TARGET)
         self._browse(HIDDEN_TARGET)
+        self.set_status("Browsing target...", CYAN)
 
     def on_back(self, *_):
         if self.webview is not None:
@@ -1085,18 +1127,21 @@ class Root(BoxLayout):
         self._dirty_logs = True
         self._dirty_paths = True
         self._browse("about:blank")
+        self.set_status("Cleared", MUTED)
 
     def on_paste(self, *_):
         try:
             txt = Clipboard.paste().strip()
             if txt:
                 self.set_url_box(clean_result_url(txt.splitlines()[0].strip()))
+                _android_toast("Pasted")
         except Exception:
             pass
 
     def on_execute(self, *_):
         url = clean_result_url(self.current_url())
         if not url.startswith(("http://", "https://")):
+            _android_toast("Invalid URL")
             return
         self._push_url_history(url)
         self.set_url_box(url)
@@ -1106,6 +1151,7 @@ class Root(BoxLayout):
     def _load_single(self, url: str):
         code, body, _ = fetch(url)
         self.log(f"[HTTP {code}] {len(body)}B")
+        self.set_status(f"HTTP {code} | {len(body)}B", GREEN if code == 200 else ORANGE)
 
     def _stop_all(self, reason: str):
         self.running = False
@@ -1158,13 +1204,19 @@ class Root(BoxLayout):
 
     def start_scan(self, *_):
         if not self.consent_cb.active:
+            _android_toast("Please tick consent checkbox first")
+            self.set_status("Consent required", RED)
             return
         raw_url = self.current_url()
         mode = self.mode.text
         if mode != "custom" and not raw_url.startswith(("http://", "https://")):
+            _android_toast("Invalid target URL")
+            self.set_status("Invalid URL", RED)
             return
         stages = self._stages(raw_url, mode, self.union_spinner.text)
         if not stages:
+            _android_toast("No scan stages configured")
+            self.set_status("No stages", ORANGE)
             return
 
         with self._lock:
@@ -1286,6 +1338,7 @@ class Root(BoxLayout):
         self.run_btn.disabled = False
         self.stop_btn.disabled = True
         self.set_status("Done", GREEN if self.column_count else MUTED)
+        _android_toast("Scan finished")
 
     def stop_scan(self, *_):
         self._stop_all("Stopped by user")
